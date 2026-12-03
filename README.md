@@ -13,6 +13,14 @@ Logbook exposes all of its data and actions to your AI agent, so you can shape y
 
 ![Logbook with a day of time entries and a running timer](design/screenshot.png)
 
+Install Logbook with [Homebrew](https://brew.sh):
+
+```bash
+brew install --cask alex0ptr/tap/logbook
+```
+
+To connect Claude Code, click the robot icon at the top right of Logbook: it shows the `claude mcp add` command with your token, ready to copy.
+
 ## Why Logbook
 
 I built Logbook for myself, and I hope it helps you too.
@@ -56,18 +64,12 @@ The event is recurring, so the ID ends with the date of the specific occurrence.
 ## The APIs
 
 While Logbook runs, it serves a local JSON-RPC 2.0 API at `127.0.0.1:48213/v1/rpc`; call `rpc.discover` to get its OpenRPC contract.
-The MCP API is served at `/mcp`, and Claude Code can connect to it directly:
+
+Get the token with:
 
 ```bash
-# Print the token:
 grep ~/Library/Containers/dev.alexdoes.logbook/Data/Library/Application\ Support/dev.alexdoes.logbook/config.toml -e '^token' | cut -d "'" -f 2
-
-# Add the server to Claude Code, for all your projects:
-claude mcp add --scope user --transport http logbook http://127.0.0.1:48213/mcp \
-  --header "Authorization: Bearer <token>"
 ```
-
-Claude Desktop needs a stdio bridge such as `mcp-remote`.
 
 ## License
 
