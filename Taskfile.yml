@@ -1,0 +1,110 @@
+# Run through mise so the pinned Flutter and Dart are used:
+#   mise exec -- task <name>   (or just `task <name>` with mise activated)
+version: '3'
+
+vars:
+  APP: packages/logbook_app
+
+tasks:
+  default:
+    desc: List all tasks
+    silent: true
+    cmd: task --list
+
+  deps:
+    desc: Resolve dependencies for the whole workspace
+    cmd: flutter pub get
+
+  format:
+    desc: Format all Dart code
+    cmd: dart format packages
+
+  analyze:
+    desc: Run the analyzer over all packages
+    cmd: flutter analyze
+
+  test:
+    desc: Run every test suite
+    cmds:
+      - task: test:core
+      - task: test:sqlite
+      - task: test:rpc
+      - task: test:app
+
+  test:core:
+    desc: Run the logbook_core tests
+    dir: packages/logbook_core
+    cmd: dart test
+
+  test:sqlite:
+    desc: Run the logbook_sqlite tests
+    dir: packages/logbook_sqlite
+    cmd: dart test
+
+  test:rpc:
+    desc: Run the logbook_rpc tests
+    dir: packages/logbook_rpc
+    cmd: dart test
+
+  test:app:
+    desc: Run the logbook_app widget tests
+    dir: '{{.APP}}'
+    cmd: flutter test
+
+  check:
+    desc: Check formatting, analyze and run all tests, as CI would
+    cmds:
+      - dart format --output=none --set-exit-if-changed packages
+      - task: analyze
+      - task: test
+
+  build:
+    desc: Build the macOS app (release; MODE=debug for a debug build)
+    dir: '{{.APP}}'
+    vars:
+      MODE: '{{.MODE | default "release"}}'
+    cmd: flutter build macos --{{.MODE}}
+
+  install:
+    desc: Build the release app and copy it to /Applications (INSTALL_DIR=<dir> for another folder)
+    vars:
+      INSTALL_DIR: '{{.INSTALL_DIR | default "/Applications"}}'
+      RELEASE_APP: '{{.ROOT_DIR}}/{{.APP}}/build/macos/Build/Products/Release/Logbook.app'
+    cmds:
+      # Fail before the long build, not after it.
+      - cmd: |
+          if pgrep -f "{{.INSTALL_DIR}}/Logbook.app/" >/dev/null; then
+            echo "Logbook is running from {{.INSTALL_DIR}}. Quit it first." >&2
+            exit 1
+          fi
+      - task: build
+        vars: {MODE: release}
+      # ditto copies the bundle as it is, with its signature. The old copy is
+      # removed first, so that no file of an earlier version stays behind.
+      - cmd: |
+          rm -rf "{{.INSTALL_DIR}}/Logbook.app"
+          ditto "{{.RELEASE_APP}}" "{{.INSTALL_DIR}}/Logbook.app"
+          echo "Installed {{.INSTALL_DIR}}/Logbook.app"
+
+  run:
+    desc: Run the macOS app in debug mode (LOGBOOK_HOME=<dir> moves its config, logs and database, default .dev/logbook; LOGBOOK_API_PORT=<port> for a new config, default 48214)
+    dir: '{{.APP}}'
+    interactive: true
+    env:
+      LOGBOOK_HOME: '{{.LOGBOOK_HOME | default (printf "%s/.dev/logbook" .ROOT_DIR)}}'
+      # Its own API port, so it can run next to the installed app (48213).
+      LOGBOOK_API_PORT: '{{.LOGBOOK_API_PORT | default "48214"}}'
+    cmd: flutter run -d macos
+
+  icons:
+    desc: Render design/logbook.svg into the macOS app icon set
+    vars:
+      ICONSET: '{{.APP}}/macos/Runner/Assets.xcassets/AppIcon.appiconset'
+    cmds:
+      - for: [16, 32, 64, 128, 256, 512, 1024]
+        cmd: resvg -w {{.ITEM}} -h {{.ITEM}} design/logbook.svg {{.ICONSET}}/app_icon_{{.ITEM}}.png
+
+  clean:
+    desc: Remove build output
+    dir: '{{.APP}}'
+    cmd: flutter clean

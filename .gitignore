@@ -1,0 +1,9 @@
+.dart_tool/
+.DS_Store
+build/
+coverage/
+.flutter-plugins-dependencies
+.idea/
+*.iml
+CLAUDE.local.md
+.dev/

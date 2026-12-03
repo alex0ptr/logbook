@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<!--
+  The source of Logbook's sounds.
+
+  Every sound is synthesised here with the browser's Web Audio API; there
+  are no recordings. "Play" renders the sound offline and plays the result,
+  so what you hear is exactly what "Export" saves as a WAV file. Noise and
+  reverb come from a seeded random generator, so every export of the same
+  code gives the same sound. The files can still differ in a handful of
+  samples by one bit, far below hearing: the browser's reverb rounds a
+  little differently from run to run.
+
+  To change a sound: edit its definition below, open this file in a browser,
+  listen, export. Then convert the WAV for the app, for example:
+
+    afconvert -f m4af -d aac -b 128000 start.wav start.m4a
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Logbook sounds</title>
+<style>
+  :root { color-scheme: light dark; --line: #8884; --muted: #888; --accent: #534AB7; }
+  body { font: 15px/1.5 -apple-system, system-ui, sans-serif; max-width: 760px; margin: 2.5rem auto; padding: 0 1.25rem; }
+  h1 { font-size: 22px; font-weight: 500; margin: 0 0 .25rem; }
+  p.lead { color: var(--muted); margin: 0 0 2rem; }
+  .sound { border: 1px solid var(--line); border-radius: 12px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+  .sound h2 { font-size: 16px; font-weight: 500; margin: 0; }
+  .sound .when { color: var(--muted); font-size: 13px; margin: 0 0 .75rem; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  button { font: inherit; font-size: 14px; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: inherit; cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  canvas { width: 100%; height: 56px; display: block; margin: .75rem 0 .25rem; }
+  .meta { color: var(--muted); font-size: 12px; font-family: ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<h1>Logbook sounds</h1>
+<p class="lead">Play renders each sound exactly as Export saves it: 48 kHz, 16-bit stereo WAV.</p>
+
+<div id="sounds"></div>
+<div class="row"><button id="export-all">Export all</button></div>
+
+<script>
+const RATE = 48000;
+
+// Note frequencies in hertz.
+const C3 = 130.81, C4 = 261.63, E4 = 329.63, F4 = 349.23, G4 = 392, C5 = 523.25;
+
+/**
+ * The sounds of the app. Each one names the file it exports to, says when
+ * the app plays it, lists the moments an animation can follow (in seconds
+ * from the start of the file), and draws itself with the engine's helpers.
+ */
+const SOUNDS = [
+  {
+    file: 'start',
+    title: 'Start',
+    when: 'A fresh start: tracking starts while nothing runs, at least 20 minutes after the last entry ended. Three low tones, then a long high one.',
+    length: 3.5,
+    cues: { light1: 0.01, light2: 0.41, light3: 0.81, go: 1.21 },
+    draw(e, c) {
+      e.beep(C4, c.light1, 0.18);
+      e.beep(C4, c.light2, 0.18);
+      e.beep(C4, c.light3, 0.18);
+      e.beep(C5, c.go, 0.75);
+    },
+  },
+  {
+    file: 'switch',
+    title: 'Switch',
+    when: 'Tracking switches to another entry, or starts again within 20 minutes: a ballpoint pen, click-clack.',
+    length: 1,
+    cues: { press: 0.01, release: 0.085 },
+    draw(e, c) {
+      e.click(c.press, 0.6, 4200);
+      e.click(c.release, 0.4, 5200);
+    },
+  },
+  {
+    file: 'stop',
+    title: 'Stop',
+    when: 'Tracking stops and nothing runs after it: a suspended chord resolves to C major.',
+    length: 5,
+    cues: { tension: 0.01, resolve: 0.66 },
+    draw(e, c) {
+      const pad = { type: 'triangle', a: 0.15, wet: 0.6 };
+      [C4, F4, G4, C5].forEach(f => e.tone(f, c.tension, 0.9, { ...pad, g: 0.06 }));
+      [C4, E4, G4, C5, C3].forEach(f => e.tone(f, c.resolve, 2.6, { ...pad, g: 0.07, a: 0.12, wet: 0.7 }));
+    },
+  },
+];
+
+/** A small random generator with a seed, so that every render is the same. */
+function seeded(seed) {
+  let a = seed;
+  return () => {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * The building blocks the sounds are drawn with, wired into [ctx]: a master
+ * gain into a compressor, and a shared reverb whose room is decaying noise.
+ */
+function engine(ctx, seed) {
+  const random = seeded(seed);
+  const compressor = ctx.createDynamicsCompressor();
+  compressor.connect(ctx.destination);
+  const out = ctx.createGain();
+  out.gain.value = 0.6;
+  out.connect(compressor);
+
+  const reverb = ctx.createConvolver();
+  const roomLength = RATE * 2.5;
+  const room = ctx.createBuffer(2, roomLength, RATE);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = room.getChannelData(ch);
+    for (let i = 0; i < roomLength; i++) d[i] = (random() * 2 - 1) * Math.pow(1 - i / roomLength, 3);
+  }
+  reverb.buffer = room;
+  const reverbGain = ctx.createGain();
+  reverbGain.gain.value = 0.35;
+  reverb.connect(reverbGain);
+  reverbGain.connect(out);
+
+  const noiseLength = RATE * 2;
+  const noiseBuffer = ctx.createBuffer(1, noiseLength, RATE);
+  const nd = noiseBuffer.getChannelData(0);
+  for (let i = 0; i < noiseLength; i++) nd[i] = random() * 2 - 1;
+
+  /** Sends [node] dry to the output and [wet] of it into the reverb. */
+  function mix(node, wet) {
+    node.connect(out);
+    const send = ctx.createGain();
+    send.gain.value = wet;
+    node.connect(send);
+    send.connect(reverb);
+  }
+
+  /** A tone at [f] hertz from [t] for [dur] seconds that rises in [a] and decays. */
+  function tone(f, t, dur, { type = 'sine', g = 0.3, a = 0.005, wet = 0.5, lp = null } = {}) {
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.value = f;
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0, t);
+    env.gain.linearRampToValueAtTime(g, t + a);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    let source = osc;
+    if (lp) {
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.Q.value = 1.5;
+      filter.frequency.setValueAtTime(lp[0], t);
+      filter.frequency.exponentialRampToValueAtTime(lp[1], t + lp[2]);
+      osc.connect(filter);
+      source = filter;
+    }
+    source.connect(env);
+    mix(env, wet);
+    osc.start(t);
+    osc.stop(t + dur + 0.05);
+    return osc;
+  }
+
+  /** Filtered noise from [t] for [dur] seconds, peaking after [a]. */
+  function noise(t, dur, { f0 = 400, f1 = 4000, g = 0.3, q = 2, type = 'bandpass', a = dur * 0.8, wet = 0.4 } = {}) {
+    const source = ctx.createBufferSource();
+    source.buffer = noiseBuffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = type;
+    filter.Q.value = q;
+    filter.frequency.setValueAtTime(f0, t);
+    filter.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.exponentialRampToValueAtTime(g, t + a);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    source.connect(filter);
+    filter.connect(env);
+    mix(env, wet);
+    source.start(t, random() * 0.5);
+    source.stop(t + dur + 0.02);
+  }
+
+  /** A soft signal tone: a filtered triangle with a sine an octave below. */
+  function beep(f, t, dur) {
+    tone(f, t, dur, { type: 'triangle', g: 0.13, lp: [2400, 1400, 0.1], wet: 0.3 });
+    tone(f / 2, t, dur, { g: 0.06, wet: 0.2 });
+  }
+
+  /** One click of a pen's mechanism: a hard tick, its plastic body, a dull knock. */
+  function click(t, g, f) {
+    noise(t, 0.006, { f0: f, f1: f, q: 3, g, a: 0.0005, wet: 0.15 });
+    tone(f * 0.42, t, 0.018, { g: g * 0.25, a: 0.0005, wet: 0.15 });
+    tone(380, t, 0.012, { g: g * 0.3, a: 0.0005, wet: 0.05 });
+  }
+
+  return { tone, noise, beep, click };
+}
+
+/** Renders [sound] offline, cuts the silence at its end and fades out its last 10 ms. */
+async function render(sound) {
+  const ctx = new OfflineAudioContext(2, Math.ceil(sound.length * RATE), RATE);
+  sound.draw(engine(ctx, 1), sound.cues);
+  const buffer = await ctx.startRendering();
+  const channels = [buffer.getChannelData(0), buffer.getChannelData(1)];
+  const threshold = Math.pow(10, -66 / 20);
+  let end = buffer.length;
+  while (end > 0 && channels.every(d => Math.abs(d[end - 1]) < threshold)) end--;
+  const fade = Math.min(end, Math.round(RATE * 0.01));
+  const trimmed = channels.map(d => {
+    const copy = d.slice(0, end);
+    for (let i = 0; i < fade; i++) copy[end - 1 - i] *= i / fade;
+    return copy;
+  });
+  let peak = 0;
+  trimmed.forEach(d => d.forEach(v => { peak = Math.max(peak, Math.abs(v)); }));
+  return { channels: trimmed, length: end, peak };
+}
+
+/** Encodes rendered channels as a 16-bit PCM WAV file. */
+function wav({ channels, length }) {
+  const n = channels.length, bytes = length * n * 2;
+  const view = new DataView(new ArrayBuffer(44 + bytes));
+  const text = (o, s) => [...s].forEach((ch, i) => view.setUint8(o + i, ch.charCodeAt(0)));
+  text(0, 'RIFF'); view.setUint32(4, 36 + bytes, true); text(8, 'WAVE');
+  text(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+  view.setUint16(22, n, true); view.setUint32(24, RATE, true);
+  view.setUint32(28, RATE * n * 2, true); view.setUint16(32, n * 2, true); view.setUint16(34, 16, true);
+  text(36, 'data'); view.setUint32(40, bytes, true);
+  let o = 44;
+  for (let i = 0; i < length; i++) {
+    for (const d of channels) {
+      const v = Math.max(-1, Math.min(1, d[i]));
+      view.setInt16(o, v < 0 ? v * 0x8000 : v * 0x7FFF, true);
+      o += 2;
+    }
+  }
+  return new Blob([view], { type: 'audio/wav' });
+}
+
+/** Draws the waveform of [result] into [canvas]. */
+function drawWave(canvas, { channels, length }) {
+  const ratio = window.devicePixelRatio || 1;
+  canvas.width = canvas.clientWidth * ratio;
+  canvas.height = canvas.clientHeight * ratio;
+  const g = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
+  g.clearRect(0, 0, w, h);
+  g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent');
+  const step = Math.max(1, Math.floor(length / w));
+  for (let x = 0; x < w; x++) {
+    let max = 0;
+    for (let i = x * step; i < Math.min(length, (x + 1) * step); i++) max = Math.max(max, Math.abs(channels[0][i]));
+    const bar = Math.max(1, max * h);
+    g.fillRect(x, (h - bar) / 2, 1, bar);
+  }
+}
+
+let player;
+
+/** Plays a rendered sound through the speakers. */
+function play({ channels, length }) {
+  player ??= new AudioContext({ sampleRate: RATE });
+  const buffer = player.createBuffer(channels.length, length, RATE);
+  channels.forEach((d, i) => buffer.copyToChannel(d, i));
+  const source = player.createBufferSource();
+  source.buffer = buffer;
+  source.connect(player.destination);
+  source.start();
+}
+
+/** Saves [blob] as [name] through the browser's download. */
+function save(blob, name) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+const rendered = {};
+
+for (const sound of SOUNDS) {
+  const card = document.createElement('div');
+  card.className = 'sound';
+  card.innerHTML = `
+    <h2>${sound.title} <span class="meta">${sound.file}.wav</span></h2>
+    <p class="when">${sound.when}</p>
+    <div class="row"><button data-play>Play</button><button data-export>Export</button></div>
+    <canvas></canvas>
+    <div class="meta" data-meta>Rendering…</div>`;
+  document.getElementById('sounds').append(card);
+  const ready = render(sound).then(result => {
+    rendered[sound.file] = result;
+    drawWave(card.querySelector('canvas'), result);
+    const cues = Object.entries(sound.cues).map(([k, v]) => `${k} ${v.toFixed(2)} s`).join(' · ');
+    const peak = (20 * Math.log10(result.peak)).toFixed(1);
+    card.querySelector('[data-meta]').textContent =
+      `${(result.length / RATE).toFixed(2)} s · peak ${peak} dBFS · cues: ${cues}`;
+    return result;
+  });
+  card.querySelector('[data-play]').onclick = async () => play(await ready);
+  card.querySelector('[data-export]').onclick = async () => save(wav(await ready), `${sound.file}.wav`);
+}
+
+document.getElementById('export-all').onclick = async () => {
+  for (const sound of SOUNDS) {
+    const result = rendered[sound.file] ?? await render(sound);
+    save(wav(result), `${sound.file}.wav`);
+    await new Promise(r => setTimeout(r, 300));
+  }
+};
+</script>
+</body>
+</html>

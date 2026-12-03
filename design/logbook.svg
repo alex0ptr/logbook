@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Logbook</title>
+  <desc>Open dark book on a paper tile: an L made of clock hands on the left page, log lines on the right page, a bookmark in the gutter.</desc>
+  <defs>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="2.5" stdDeviation="3" flood-color="#000000" flood-opacity="0.25"/>
+    </filter>
+  </defs>
+  <!-- macOS icon grid: the tile is 824 px inside the 1024 px canvas. -->
+  <g transform="translate(70.57 70.57) scale(7.357)">
+    <rect x="4" y="4" width="112" height="112" rx="26" fill="#F4EFE6" stroke="#D9D1C2" stroke-width="1" filter="url(#shadow)"/>
+    <rect x="13" y="28" width="94" height="66" rx="9" fill="#2B2A28"/>
+    <path d="M19 36 Q40 31 57 40 V88 Q40 80 19 85 Z" fill="#FFFDF8"/>
+    <path d="M101 36 Q80 31 63 40 V88 Q80 80 101 85 Z" fill="#FFFDF8"/>
+    <path d="M29 48 V71 H47" fill="none" stroke="#2B2A28" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="29" cy="71" r="5.5" fill="#C8553D"/>
+    <line x1="71" y1="52" x2="92" y2="49" stroke="#2B2A28" stroke-width="3.5" stroke-linecap="round" opacity="0.3"/>
+    <line x1="71" y1="62" x2="90" y2="60" stroke="#2B2A28" stroke-width="3.5" stroke-linecap="round" opacity="0.3"/>
+    <line x1="71" y1="72" x2="82" y2="71" stroke="#2B2A28" stroke-width="3.5" stroke-linecap="round" opacity="0.3"/>
+    <path d="M57 38 V101 L60 96 L63 101 V38 Z" fill="#C8553D"/>
+  </g>
+</svg>

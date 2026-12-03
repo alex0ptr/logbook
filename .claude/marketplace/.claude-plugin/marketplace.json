@@ -1,0 +1,12 @@
+{
+  "name": "leantrack",
+  "description": "Claude Code plugins for working on this repository",
+  "owner": { "name": "LeanTrack" },
+  "plugins": [
+    {
+      "name": "dart-lsp",
+      "description": "Dart analysis server, run through mise with the pinned SDK",
+      "source": "./plugins/dart-lsp"
+    }
+  ]
+}

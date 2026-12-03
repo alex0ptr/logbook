@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "leantrack": {
+      "source": {
+        "source": "directory",
+        "path": "/Users/a.krause/git/personal/leantrack/.claude/marketplace"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "dart-lsp@leantrack": true
+  }
+}

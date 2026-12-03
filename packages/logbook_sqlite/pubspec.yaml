@@ -1,0 +1,15 @@
+name: logbook_sqlite
+description: SQLite implementation of the Logbook store port.
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  logbook_core: any
+  sqlite3: ^3.9.2
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.6

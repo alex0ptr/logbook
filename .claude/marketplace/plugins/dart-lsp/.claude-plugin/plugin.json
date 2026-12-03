@@ -1,0 +1,14 @@
+{
+  "name": "dart-lsp",
+  "description": "Dart analysis server, run through mise with the pinned SDK",
+  "version": "1.0.0",
+  "lspServers": {
+    "dart": {
+      "command": "mise",
+      "args": ["exec", "--", "dart", "language-server", "--protocol=lsp"],
+      "extensionToLanguage": {
+        ".dart": "dart"
+      }
+    }
+  }
+}

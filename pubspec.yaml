@@ -1,0 +1,14 @@
+name: logbook_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+
+workspace:
+  - packages/logbook_core
+  - packages/logbook_sqlite
+  - packages/logbook_rpc
+  - packages/logbook_app
+
+dev_dependencies:
+  lints: ^6.0.0
