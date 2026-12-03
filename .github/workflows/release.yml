@@ -18,6 +18,8 @@ jobs:
     # Apple Silicon runner: the app is built for arm64 only.
     runs-on: macos-latest
     timeout-minutes: 30
+    # Holds HOMEBREW_TAP_TOKEN; only v* tags may use this environment.
+    environment: release
     permissions:
       contents: write
     env:
